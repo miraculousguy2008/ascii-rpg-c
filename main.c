@@ -3,18 +3,21 @@
 #include <string.h>
 #include <conio.h>
 
+// Color codes for console output
 #define COLOR_RESET  "\033[0m"
 #define COLOR_RED    "\033[31m"
 #define COLOR_GREEN  "\033[32m"
 #define COLOR_YELLOW "\033[33m"
 #define COLOR_CYAN   "\033[36m"
 
+// Enum pre profesie hrdinu
 enum Profession {
     FIGHTER = 1,
     MAGE = 2,
     ROGUE = 3
 };
 
+// Structura udajov pre hrdinu
 struct Hero {
     char name[50];
     enum Profession profession;
@@ -31,10 +34,12 @@ struct Hero {
     int y;
 };
 
+// Vymazanie obrazovky terminalu
 void clearScreen(void) {
     system("cls");
 }
 
+// Funkcia na získanie názvu profesie podľa enumu
 const char* getProfessionName(enum Profession prof) {
     switch (prof) {
         case FIGHTER: return "Fighter";
@@ -44,6 +49,7 @@ const char* getProfessionName(enum Profession prof) {
     }
 }
 
+// Funkcia na vytvorenie hrdinu
 void createHero(struct Hero *hero) {
     clearScreen();
     printf(COLOR_CYAN "====================================\n");
@@ -97,6 +103,7 @@ void createHero(struct Hero *hero) {
     hero->y = 1;
 }
 
+// Funkcia na zobrazenie štatistík hrdinu
 void printHeroStats(const struct Hero *hero) {
     clearScreen();
     printf(COLOR_GREEN "====================================\n");
@@ -114,6 +121,7 @@ void printHeroStats(const struct Hero *hero) {
     _getch();
 }
 
+// Funkcia na zobrazenie hlavného menu
 void showMainMenu(void) {
     clearScreen();
     printf(COLOR_YELLOW);
