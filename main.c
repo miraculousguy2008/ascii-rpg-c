@@ -4,11 +4,31 @@
 #include <conio.h>
 
 // Color codes for console output
-#define COLOR_RESET  "\033[0m"
-#define COLOR_RED    "\033[31m"
-#define COLOR_GREEN  "\033[32m"
-#define COLOR_YELLOW "\033[33m"
-#define COLOR_CYAN   "\033[36m"
+#define COLOR_RESET   "\033[0m"
+#define COLOR_RED     "\033[31m"
+#define COLOR_GREEN   "\033[32m"
+#define COLOR_YELLOW  "\033[33m"
+#define COLOR_MAGENTA "\033[35m"
+#define COLOR_CYAN    "\033[36m"
+#define COLOR_GRAY    "\033[90m"
+
+// Rozmery mapy
+#define MAP_ROWS 10
+#define MAP_COLS 20
+
+// Predvolená mapa
+const char DEFAULT_MAP[MAP_ROWS][MAP_COLS + 1] = {
+    "####################",
+    "#....#....E...#...B#",
+    "#....#........#....#",
+    "#..H.+........+....#",
+    "##+###..####..###+##",
+    "#.......#..#.......#",
+    "#..E....+E.+....E..#",
+    "#.......####.......#",
+    "#....E......H...E..#",
+    "####################"
+};
 
 // Enum pre profesie hrdinu
 enum Profession {
@@ -49,6 +69,13 @@ const char* getProfessionName(enum Profession prof) {
     }
 }
 
+// Funkcia na inicializaciu mapy
+void initMap(char map[MAP_ROWS][MAP_COLS + 1]) {
+    for (int y = 0; y < MAP_ROWS; y++) {
+        strcpy(map[y], DEFAULT_MAP[y]);
+    }
+}
+
 // Funkcia na vytvorenie hrdinu
 void createHero(struct Hero *hero) {
     clearScreen();
@@ -71,7 +98,7 @@ void createHero(struct Hero *hero) {
 
     int choice = 0;
     while (choice != '1' && choice != '2' && choice != '3') {
-        choice = _getch(); 
+        choice = _getch();
     }
 
     if (choice == '1') {
@@ -117,8 +144,123 @@ void printHeroStats(const struct Hero *hero) {
     printf(" Attack:     %d\n", hero->attack);
     printf(" Defense:    %d\n", hero->defense);
     printf("------------------------------------\n");
-    printf("Press any key to return to menu...");
+    printf("Press any key to enter the dungeon...");
     _getch();
+}
+
+// Funkcia na vykreslenie hry
+void drawGame(const struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1], const char *message) {
+    clearScreen();
+
+    printf(COLOR_CYAN "====================================================\n" COLOR_RESET);
+    printf(" %s (%s) | LVL: %d | XP: %d/%d\n",
+           hero->name, getProfessionName(hero->profession),
+           hero->level, hero->xp, hero->xpToNext);
+    printf(" " COLOR_RED "HP: %d/%d" COLOR_RESET " | "
+           COLOR_CYAN "Mana: %d/%d" COLOR_RESET " | ATK: %d | DEF: %d\n",
+           hero->hp, hero->maxHp, hero->mana, hero->maxMana,
+           hero->attack, hero->defense);
+    printf(COLOR_CYAN "====================================================\n\n" COLOR_RESET);
+
+    for (int y = 0; y < MAP_ROWS; y++) {
+        printf("               "); 
+        for (int x = 0; x < MAP_COLS; x++) {
+            if (x == hero->x && y == hero->y) {
+                printf(COLOR_YELLOW "@" COLOR_RESET);
+            } else {
+                char tile = map[y][x];
+                if (tile == '#') {
+                    printf(COLOR_GRAY "#" COLOR_RESET);
+                } else if (tile == '+') {
+                    printf(COLOR_CYAN "+" COLOR_RESET);
+                } else if (tile == 'H') {
+                    printf(COLOR_GREEN "H" COLOR_RESET);
+                } else if (tile == 'E') {
+                    printf(COLOR_RED "E" COLOR_RESET);
+                } else if (tile == 'B') {
+                    printf(COLOR_MAGENTA "B" COLOR_RESET);
+                } else {
+                    printf("%c", tile);
+                }
+            }
+        }
+        printf("\n");
+    }
+
+    printf("\n" COLOR_GRAY " Legend: " COLOR_RESET);
+    printf(COLOR_YELLOW "@" COLOR_RESET " Hero  ");
+    printf(COLOR_GRAY "#" COLOR_RESET " Wall  ");
+    printf(COLOR_CYAN "+" COLOR_RESET " Door  ");
+    printf(COLOR_GREEN "H" COLOR_RESET " Fountain  ");
+    printf(COLOR_RED "E" COLOR_RESET " Enemy  ");
+    printf(COLOR_MAGENTA "B" COLOR_RESET " Boss\n");
+    printf("----------------------------------------------------\n");
+    printf(" Status: %s\n", message);
+    printf("----------------------------------------------------\n");
+    printf(" Controls: [W/A/S/D] Move | [Q/ESC] Main Menu\n");
+}
+
+// Funkcia na pokus o pohyb hrdinu
+void tryMove(struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1], int dx, int dy, char *message) {
+    int newX = hero->x + dx;
+    int newY = hero->y + dy;
+
+    
+    if (newX < 0 || newX >= MAP_COLS || newY < 0 || newY >= MAP_ROWS) {
+        return;
+    }
+
+    char target = map[newY][newX];
+
+    if (target == '#') {
+        strcpy(message, "Blocked by a stone wall!");
+        return;
+    }
+
+    if (target == 'E') {
+        strcpy(message, "An enemy blocks the way!");
+        return;
+    }
+    if (target == 'B') {
+        strcpy(message, "The Dungeon Boss awaits here!");
+        return;
+    }
+
+    hero->x = newX;
+    hero->y = newY;
+
+    if (target == 'H') {
+        hero->hp = hero->maxHp;
+        hero->mana = hero->maxMana;
+        strcpy(message, "You drank from the Healing Fountain! HP & Mana restored.");
+    } else if (target == '+') {
+        strcpy(message, "You walk through a doorway.");
+    } else {
+        strcpy(message, "You explore the dark dungeon...");
+    }
+}
+
+// Hlavná herná slučka
+void gameLoop(struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1]) {
+    char message[120] = "Welcome to the Dungeon! Use W, A, S, D to explore.";
+    int inGame = 1;
+
+    while (inGame) {
+        drawGame(hero, map, message);
+        int key = _getch();
+
+        if (key == 'w' || key == 'W') {
+            tryMove(hero, map, 0, -1, message);
+        } else if (key == 's' || key == 'S') {
+            tryMove(hero, map, 0, 1, message);
+        } else if (key == 'a' || key == 'A') {
+            tryMove(hero, map, -1, 0, message);
+        } else if (key == 'd' || key == 'D') {
+            tryMove(hero, map, 1, 0, message);
+        } else if (key == 'q' || key == 'Q' || key == 27) {
+            inGame = 0;
+        }
+    }
 }
 
 // Funkcia na zobrazenie hlavného menu
@@ -140,16 +282,21 @@ void showMainMenu(void) {
 
 int main(void) {
     struct Hero player;
+    char map[MAP_ROWS][MAP_COLS + 1];
     int running = 1;
+
     while (running) {
         showMainMenu();
         int key = _getch();
+
         if (key == '1') {
             createHero(&player);
             printHeroStats(&player);
+            initMap(map);
+            gameLoop(&player, map);
         } else if (key == '2') {
             clearScreen();
-            printf(COLOR_YELLOW "Save/Load system will be added later!\n" COLOR_RESET);
+            printf(COLOR_YELLOW "Save/Load system will be added maybe)\n" COLOR_RESET);
             printf("Press any key to go back...");
             _getch();
         } else if (key == '3' || key == 27) {
