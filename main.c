@@ -131,7 +131,7 @@ void showMainMenu(void) {
     printf(COLOR_RESET);
     printf("\n");
     printf("   [1] New Game\n");
-    printf("   [2] Load Game (coming in Commit 6)\n");
+    printf("   [2] Load Game\n");
     printf("   [3] Exit\n");
     printf("\n");
     printf("----------------------------------------\n");
