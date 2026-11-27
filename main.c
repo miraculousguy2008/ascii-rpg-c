@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <conio.h>
+#include <time.h>
 
 // Color codes for console output
 #define COLOR_RESET   "\033[0m"
@@ -12,9 +13,11 @@
 #define COLOR_CYAN    "\033[36m"
 #define COLOR_GRAY    "\033[90m"
 
-// Rozmery mapy
+// Konštanty pre rozmery mapy a veľkosť správy
 #define MAP_ROWS 10
 #define MAP_COLS 20
+#define MSG_SIZE 120
+#define ENEMY_TYPE_COUNT 6
 
 // Predvolená mapa
 const char DEFAULT_MAP[MAP_ROWS][MAP_COLS + 1] = {
@@ -52,6 +55,27 @@ struct Hero {
     int xpToNext;
     int x;
     int y;
+};
+
+// Structura udajov pre nepriateľa
+struct Enemy {
+    char name[30];
+    int hp;
+    int maxHp;
+    int attack;
+    int defense;
+    int xpReward;
+    int isBoss;
+};
+
+// Pole typov nepriateľov
+const struct Enemy ENEMY_TYPES[ENEMY_TYPE_COUNT] = {
+    {"Slime",        35,  35,  8,  2,  40, 0},
+    {"Goblin",       50,  50, 11,  3,  60, 0},
+    {"Skeleton",     65,  65, 14,  4,  80, 0},
+    {"Orc Warrior",  85,  85, 17,  5, 110, 0},
+    {"Dark Knight", 105, 105, 20,  7, 140, 0},
+    {"Shadow Lord", 150, 150, 23,  8, 300, 1}
 };
 
 // Vymazanie obrazovky terminalu
@@ -148,6 +172,143 @@ void printHeroStats(const struct Hero *hero) {
     _getch();
 }
 
+// Funkcia na získanie nepriateľa podľa súradníc a typu dlaždice
+struct Enemy getEnemyForTile(int x, int y, char tile) {
+    if (tile == 'B') {
+        return ENEMY_TYPES[5]; // Shadow Lord 
+    }
+    if (x == 3 && y == 6)  return ENEMY_TYPES[0]; // Slime
+    if (x == 10 && y == 1) return ENEMY_TYPES[1]; // Goblin
+    if (x == 5 && y == 8)  return ENEMY_TYPES[2]; // Skeleton
+    if (x == 9 && y == 6)  return ENEMY_TYPES[3]; // Orc Warrior
+    if (x == 16 && y == 6) return ENEMY_TYPES[4]; // Dark Knight
+    return ENEMY_TYPES[rand() % 5];
+}
+
+int calculateDamage(int atk, int def) {
+    int bonus = rand() % 3;
+    int dmg = (atk + bonus) - def;
+    if (dmg < 1) {
+        dmg = 1;
+    }
+    return dmg;
+}
+
+// Funkcia na vykreslenie bojového obrazovky
+void drawCombatScreen(const struct Hero *hero, const struct Enemy *enemy, const char *log) {
+    clearScreen();
+    if (enemy->isBoss) {
+        printf(COLOR_MAGENTA "====================================================\n");
+        printf("                    BOSS BATTLE!                    \n");
+        printf("====================================================\n" COLOR_RESET);
+    } else {
+        printf(COLOR_RED "====================================================\n");
+        printf("                       COMBAT                       \n");
+        printf("====================================================\n" COLOR_RESET);
+    }
+
+    printf("\n  " COLOR_RED "ENEMY: %s" COLOR_RESET "\n", enemy->name);
+    printf("  HP: %d/%d | ATK: %d | DEF: %d\n",
+           enemy->hp, enemy->maxHp, enemy->attack, enemy->defense);
+
+    printf("\n----------------------------------------------------\n");
+
+    printf("\n  " COLOR_GREEN "HERO: %s (LVL %d)" COLOR_RESET "\n", hero->name, hero->level);
+    printf("  HP: %d/%d | " COLOR_CYAN "Mana: %d/%d" COLOR_RESET " | ATK: %d | DEF: %d\n",
+           hero->hp, hero->maxHp, hero->mana, hero->maxMana,
+           hero->attack, hero->defense);
+
+    printf("\n----------------------------------------------------\n");
+    printf("  %s\n", log);
+    printf("----------------------------------------------------\n");
+    printf("  [1] Attack\n");
+    printf("  [2] Defend (2x DEF this turn, +10 Mana)\n");
+    printf("  [3] Run Away\n");
+    printf("----------------------------------------------------\n");
+    printf("Choose your action (1, 2 or 3)...");
+}
+
+// Funkcia na zobrazenie obrazovky víťazstva
+void showVictoryScreen(const struct Hero *hero) {
+    clearScreen();
+    printf(COLOR_YELLOW "====================================================\n");
+    printf("               VICTORY! DUNGEON CLEARED             \n");
+    printf("====================================================\n" COLOR_RESET);
+    printf("\n  Congratulations, %s!\n", hero->name);
+    printf("  You defeated the Shadow Lord and escaped the dungeon.\n");
+    printf("  Final Level: %d | Total XP: %d\n\n", hero->level, hero->xp);
+    printf("Press any key to return to Main Menu...");
+    _getch();
+}
+
+// Funkcia na spustenie boja medzi hrdinom a nepriateľom
+int startCombat(struct Hero *hero, struct Enemy enemy) {
+    char log[200];
+    snprintf(log, sizeof(log), "A wild %s blocks your path!", enemy.name);
+
+    while (hero->hp > 0 && enemy.hp > 0) {
+        drawCombatScreen(hero, &enemy, log);
+
+        int key = 0;
+        while (key != '1' && key != '2' && key != '3') {
+            key = _getch();
+        }
+
+        int defending = 0;
+        char heroAction[100] = "";
+
+        if (key == '1') {
+            int heroDmg = calculateDamage(hero->attack, enemy.defense);
+            enemy.hp -= heroDmg;
+            if (enemy.hp < 0) enemy.hp = 0;
+            snprintf(heroAction, sizeof(heroAction),
+                     "You hit %s for %d DMG!", enemy.name, heroDmg);
+        } else if (key == '2') {
+            defending = 1;
+            hero->mana += 10;
+            if (hero->mana > hero->maxMana) {
+                hero->mana = hero->maxMana;
+            }
+            snprintf(heroAction, sizeof(heroAction),
+                     "You raise your guard (+10 Mana)!");
+        } else if (key == '3') {
+            if (enemy.isBoss) {
+                snprintf(log, sizeof(log),
+                         "You cannot run away from the %s!", enemy.name);
+                continue; 
+            }
+            return 2; 
+        }
+
+        if (enemy.hp <= 0) {
+            hero->xp += enemy.xpReward;
+            snprintf(log, sizeof(log),
+                     "%s %s defeated! (+%d XP)", heroAction, enemy.name, enemy.xpReward);
+            drawCombatScreen(hero, &enemy, log);
+            printf("\n\n" COLOR_GREEN "  VICTORY! Press any key to continue..." COLOR_RESET);
+            _getch();
+            return 1;
+        }
+
+        int currentDef = defending ? (hero->defense * 2) : hero->defense;
+        int enemyDmg = calculateDamage(enemy.attack, currentDef);
+        hero->hp -= enemyDmg;
+        if (hero->hp < 0) hero->hp = 0;
+
+        snprintf(log, sizeof(log),
+                 "%s %s hits back for %d DMG!", heroAction, enemy.name, enemyDmg);
+
+        if (hero->hp <= 0) {
+            drawCombatScreen(hero, &enemy, log);
+            printf("\n\n" COLOR_RED "  YOU DIED! Game Over. Press any key..." COLOR_RESET);
+            _getch();
+            return 0;
+        }
+    }
+
+    return 0;
+}
+
 // Funkcia na vykreslenie hry
 void drawGame(const struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1], const char *message) {
     clearScreen();
@@ -201,29 +362,41 @@ void drawGame(const struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1], const c
 }
 
 // Funkcia na pokus o pohyb hrdinu
-void tryMove(struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1], int dx, int dy, char *message) {
+int tryMove(struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1], int dx, int dy, char *message) {
     int newX = hero->x + dx;
     int newY = hero->y + dy;
 
-    
     if (newX < 0 || newX >= MAP_COLS || newY < 0 || newY >= MAP_ROWS) {
-        return;
+        return 1;
     }
 
     char target = map[newY][newX];
 
     if (target == '#') {
         strcpy(message, "Blocked by a stone wall!");
-        return;
+        return 1;
     }
 
-    if (target == 'E') {
-        strcpy(message, "An enemy blocks the way!");
-        return;
-    }
-    if (target == 'B') {
-        strcpy(message, "The Dungeon Boss awaits here!");
-        return;
+    if (target == 'E' || target == 'B') {
+        struct Enemy enemy = getEnemyForTile(newX, newY, target);
+        int result = startCombat(hero, enemy);
+
+        if (result == 1) {
+            map[newY][newX] = '.';
+            hero->x = newX;
+            hero->y = newY;
+
+            if (enemy.isBoss) {
+                showVictoryScreen(hero);
+                return 0; 
+            }
+            snprintf(message, MSG_SIZE, "Defeated %s! Gained %d XP.", enemy.name, enemy.xpReward);
+        } else if (result == 0) {
+            return 0; 
+        } else {
+            snprintf(message, MSG_SIZE, "You escaped from %s!", enemy.name);
+        }
+        return 1;
     }
 
     hero->x = newX;
@@ -238,6 +411,8 @@ void tryMove(struct Hero *hero, char map[MAP_ROWS][MAP_COLS + 1], int dx, int dy
     } else {
         strcpy(message, "You explore the dark dungeon...");
     }
+
+    return 1;
 }
 
 // Hlavná herná slučka
@@ -281,6 +456,8 @@ void showMainMenu(void) {
 }
 
 int main(void) {
+    srand((unsigned int)time(NULL));
+
     struct Hero player;
     char map[MAP_ROWS][MAP_COLS + 1];
     int running = 1;
@@ -296,7 +473,7 @@ int main(void) {
             gameLoop(&player, map);
         } else if (key == '2') {
             clearScreen();
-            printf(COLOR_YELLOW "Save/Load system will be added maybe)\n" COLOR_RESET);
+            printf(COLOR_YELLOW "Save/Load system will be added\n" COLOR_RESET);
             printf("Press any key to go back...");
             _getch();
         } else if (key == '3' || key == 27) {
